@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kasir Es Teh S.O.L.O">
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Kasir%20Es%20Teh%20S.O.L.O%22%2C%22short_name%22%3A%22Es%20Teh%20S.O.L.O%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23faf6ec%22%2C%22theme_color%22%3A%22%230c1f14%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%25270%25200%2520200%2520200%2527%253E%253Crect%2520width%3D%2527200%2527%2520height%3D%2527200%2527%2520rx%3D%252740%2527%2520fill%3D%2527%25230c1f14%2527%2F%253E%253Ccircle%2520cx%3D%2527100%2527%2520cy%3D%2527100%2527%2520r%3D%252780%2527%2520fill%3D%2527%2523f7f4ea%2527%2F%253E%253Ctext%2520x%3D%2527100%2527%2520y%3D%2527135%2527%2520font-size%3D%2527100%2527%2520text-anchor%3D%2527middle%2527%253E%25F0%259F%258C%25B2%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
-<meta name="app-version" content="kasir-2026-11-21.1">
+<meta name="app-version" content="kasir-2026-11-29.1">
 <script>
 // ===== VERSI APLIKASI =====
 // Satu-satunya tempat nomor versi: tag <meta name="app-version"> di atas. Naikkan setiap publish
@@ -2016,6 +2016,21 @@ if(APP_KASIR){
     <div id="receiptLines"></div>
     <hr>
     <div class="receipt-total"><span>TOTAL</span><span id="receiptTotal">Rp 0</span></div>
+    <div id="uangPanel" style="margin-top:12px;padding:10px 12px 12px;background:#fff;border:1.5px solid rgba(12,31,20,.18);border-radius:12px;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+        <label for="uangDiterimaInput" style="font-size:13px;font-weight:800;letter-spacing:.3px;">UANG DITERIMA</label>
+        <span style="font-size:12px;color:#4a554e;">tidak wajib</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <div style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#faf6ec;border:1.5px solid var(--forest);border-radius:10px;padding:0 12px;height:52px;">
+          <span style="font-size:18px;font-weight:800;">Rp</span>
+          <input type="text" inputmode="numeric" class="input-rupiah" id="uangDiterimaInput" placeholder="ketik atau pilih" autocomplete="off" oninput="hitungKembalian()" style="flex:1;min-width:0;border:none;background:transparent;outline:none;font-size:24px;font-weight:800;color:#0c1f14;font-family:inherit;width:100%;">
+        </div>
+        <button type="button" id="uangHapusBtn" onclick="isiUangDiterima(0)" aria-label="Kosongkan uang diterima" style="display:none;height:52px;width:52px;flex-shrink:0;border-radius:10px;border:1.5px solid rgba(12,31,20,.25);background:#fff;color:#0c1f14;font-size:20px;font-weight:800;">&times;</button>
+      </div>
+      <div id="uangChips" style="display:flex;gap:8px;margin-top:8px;"></div>
+      <div id="uangHasil" style="margin-top:8px;font-size:13px;color:#34413a;line-height:1.35;">Customer bayar pas? Kosongkan saja, langsung tekan BAYAR.</div>
+    </div>
     <div class="sub" style="margin-top:10px;">Terima kasih sudah pesan!</div>
     <button class="receipt-close" id="receiptBayarBtn" onclick="konfirmasiBayar('tunai')" style="margin-top:10px;padding:26px 12px;font-size:26px;font-weight:800;letter-spacing:1px;border-radius:14px;">💵 BAYAR</button>
     <div style="display:flex;gap:8px;margin-top:22px;">
@@ -5173,9 +5188,68 @@ function bukaKonfirmasiBayar(){
   document.getElementById('receiptLines').innerHTML = lines + diskonLine;
   document.getElementById('receiptTotal').textContent = fmt(totalPrice);
 
+  // 2026-11-29: Uang diterima & Kembalian (hanya tampilan, tidak disimpan ke database)
+  receiptTotalNilai = totalPrice;
+  isiUangDiterima(0);
+  buatChipUang(totalPrice);
+
   aturTombolBayar(false);
 
   document.getElementById('receiptOverlay').classList.add('show');
+}
+
+// ---- Uang diterima & Kembalian (hitung di layar saja; total dari angka yang sama dengan yang disimpan) ----
+let receiptTotalNilai = 0;
+let lastKembalian = 0, lastUangDiterima = 0;
+function uangDiterimaNilai(){
+  const t = String((document.getElementById('uangDiterimaInput')||{}).value || '').replace(/[^0-9]/g, '');
+  return t === '' ? 0 : Number(t);
+}
+function uangKurang(){
+  const u = uangDiterimaNilai();
+  return u > 0 && u < receiptTotalNilai;
+}
+function isiUangDiterima(n){
+  setInputRupiah('uangDiterimaInput', n > 0 ? n : '');
+  hitungKembalian();
+}
+function buatChipUang(total){
+  const naik = (kelipatan) => Math.ceil(total / kelipatan) * kelipatan;
+  let pilihan = [10000, 20000, 50000, 100000].filter(n => n >= total);
+  if(pilihan.length > 2) pilihan = pilihan.slice(0, 2);
+  while(pilihan.length < 2){
+    const n = naik(pilihan.length ? 100000 : 50000);
+    pilihan.push(pilihan.includes(n) ? n + 50000 : n);
+  }
+  const box = document.getElementById('uangChips');
+  box.innerHTML = pilihan.map(n =>
+    `<button type="button" class="uang-chip" data-n="${n}" onclick="isiUangDiterima(${n})" style="flex:1 1 0;min-width:0;height:44px;border-radius:10px;border:1.5px solid var(--forest);background:#fff;color:var(--forest);font-size:15px;font-weight:800;">${fmt(n)}</button>`
+  ).join('');
+}
+function hitungKembalian(){
+  const u = uangDiterimaNilai(), total = receiptTotalNilai;
+  const hasil = document.getElementById('uangHasil');
+  document.getElementById('uangHapusBtn').style.display = u > 0 ? '' : 'none';
+  document.querySelectorAll('#uangChips .uang-chip').forEach(b => {
+    const aktif = Number(b.dataset.n) === u;
+    b.style.background = aktif ? 'var(--forest)' : '#fff';
+    b.style.color = aktif ? 'var(--cream)' : 'var(--forest)';
+  });
+  if(u <= 0){
+    hasil.style.cssText = 'margin-top:8px;font-size:13px;color:#34413a;line-height:1.35;';
+    hasil.textContent = 'Customer bayar pas? Kosongkan saja, langsung tekan BAYAR.';
+  } else if(u < total){
+    hasil.style.cssText = 'margin-top:8px;background:#fdecea;border:2px solid #c0392b;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;';
+    hasil.innerHTML = `<span style="font-size:14px;font-weight:800;color:#7a1d14;">MASIH KURANG</span><span style="font-size:28px;font-weight:900;color:#7a1d14;font-family:'Courier New',monospace;">${fmt(total - u)}</span>`;
+  } else {
+    hasil.style.cssText = 'margin-top:8px;background:#e3f3e6;border:2px solid #3fae56;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;';
+    hasil.innerHTML = `<span style="font-size:14px;font-weight:800;color:#0c3d1c;">KEMBALIAN</span><span style="font-size:28px;font-weight:900;color:#0c3d1c;font-family:'Courier New',monospace;">${fmt(u - total)}</span>`;
+  }
+  const t = document.getElementById('receiptBayarBtn');
+  if(t && t.textContent.indexOf('Menyimpan') < 0){
+    t.disabled = uangKurang();
+    t.textContent = uangKurang() ? 'UANG KURANG' : '💵 BAYAR';
+  }
 }
 
 // kasir batal / mau tambah-ubah pesanan dulu -> tutup preview, keranjang tidak berubah sama sekali
@@ -5187,15 +5261,24 @@ function tutupKonfirmasiBayar(){
 // tombol BAYAR TUNAI & PESANAN ONLINE dikunci bersamaan saat menyimpan (anti dobel)
 function aturTombolBayar(menyimpan, metode){
   const t = document.getElementById('receiptBayarBtn'), g = document.getElementById('receiptGrabBtn'), sp = document.getElementById('receiptShopeeBtn');
-  t.disabled = menyimpan; if(g) g.disabled = menyimpan; if(sp) sp.disabled = menyimpan;
-  t.textContent = (menyimpan && metode === 'tunai') ? 'Menyimpan...' : '💵 BAYAR';
+  const kurang = !menyimpan && uangKurang();
+  t.disabled = menyimpan || kurang; if(g) g.disabled = menyimpan; if(sp) sp.disabled = menyimpan;
+  t.textContent = (menyimpan && metode === 'tunai') ? 'Menyimpan...' : (kurang ? 'UANG KURANG' : '💵 BAYAR');
   if(g) g.textContent = (menyimpan && metode === 'grab') ? 'Menyimpan...' : '🛵 GrabFood';
   if(sp) sp.textContent = (menyimpan && metode === 'shopee') ? 'Menyimpan...' : '🛵 ShopeeFood';
 }
 
 async function konfirmasiBayar(metode){
   const btn = document.getElementById('receiptBayarBtn');
-  if(btn.disabled) return;
+  if(metode === 'tunai' && btn.disabled) return;
+  if(metode !== 'tunai' && (document.getElementById('receiptGrabBtn').disabled)) return; // sedang menyimpan
+  // Uang diterima hanya untuk tunai; dibaca sebelum keranjang dikosongkan (tidak ikut disimpan)
+  lastKembalian = 0; lastUangDiterima = 0;
+  if(metode === 'tunai'){
+    const u = uangDiterimaNilai();
+    if(u > 0 && u < receiptTotalNilai) return; // uang kurang: tidak boleh bayar
+    if(u >= receiptTotalNilai && u > 0){ lastUangDiterima = u; lastKembalian = u - receiptTotalNilai; }
+  }
   // 2026-10-19: konfirmasi dulu untuk pesanan online (kalau kasir salah pencet bisa batal)
   if(metode === 'grab' || metode === 'shopee'){
     const nm = metode === 'grab' ? '🟢 GrabFood' : '🟠 ShopeeFood';
@@ -5495,20 +5578,23 @@ function closeReceipt(){
 
   if(lastTransaksiOffline){
     showSuccessToast('⚠️', 'Transaksi tersimpan (offline)', `Total ${fmt(lastTransaksiTotal)} — akan disinkron otomatis saat online`);
+  } else if(lastKembalian > 0){
+    showSuccessToast('💵', `KEMBALIKAN ${fmt(lastKembalian)}`, `Tersimpan · Total ${fmt(lastTransaksiTotal)} · Diterima ${fmt(lastUangDiterima)}`, 10000);
   } else {
     showSuccessToast('✅', 'Transaksi berhasil disimpan', `Total ${fmt(lastTransaksiTotal)}`);
   }
+  lastKembalian = 0; lastUangDiterima = 0;
 }
 
 let successToastTimer = null;
-function showSuccessToast(icon, msg, sub){
+function showSuccessToast(icon, msg, sub, ms){
   const toast = document.getElementById('successToast');
   toast.querySelector('.toast-icon').textContent = icon;
   document.getElementById('successToastMsg').textContent = msg;
   document.getElementById('successToastSub').textContent = sub || '';
   toast.classList.add('show');
   if(successToastTimer) clearTimeout(successToastTimer);
-  successToastTimer = setTimeout(()=>{ toast.classList.remove('show'); }, 3000);
+  successToastTimer = setTimeout(()=>{ toast.classList.remove('show'); }, ms || 3000);
 }
 
 function toggleCart(){ document.getElementById('cartPanel').classList.toggle('open'); }
