@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kasir Es Teh S.O.L.O">
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Kasir%20Es%20Teh%20S.O.L.O%22%2C%22short_name%22%3A%22Es%20Teh%20S.O.L.O%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23faf6ec%22%2C%22theme_color%22%3A%22%230c1f14%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%25270%25200%2520200%2520200%2527%253E%253Crect%2520width%3D%2527200%2527%2520height%3D%2527200%2527%2520rx%3D%252740%2527%2520fill%3D%2527%25230c1f14%2527%2F%253E%253Ccircle%2520cx%3D%2527100%2527%2520cy%3D%2527100%2527%2520r%3D%252780%2527%2520fill%3D%2527%2523f7f4ea%2527%2F%253E%253Ctext%2520x%3D%2527100%2527%2520y%3D%2527135%2527%2520font-size%3D%2527100%2527%2520text-anchor%3D%2527middle%2527%253E%25F0%259F%258C%25B2%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
-<meta name="app-version" content="2026-11-28.1">
+<meta name="app-version" content="2026-12-11.1">
 <script>
 // ===== VERSI APLIKASI =====
 // Satu-satunya tempat nomor versi: tag <meta name="app-version"> di atas. Naikkan setiap publish
@@ -1771,7 +1771,7 @@ if(APP_KASIR){
   <div class="modal" style="max-width:420px;">
     <h3>🎟️ Stempel Pelanggan</h3>
     <p style="font-size:13px;margin:0 0 10px;">Khusus Es Teh Original <b>besar</b> · 10 stempel = gratis 1. Pembeli scan QR sendiri setelah bayar.</p>
-    <input id="stempelCari" placeholder="Cari nama / no. WA / kode hadiah" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:15px;margin-bottom:8px;" oninput="cariStempelNanti()" onkeydown="if(event.key==='Enter') cariStempel()">
+    <input id="stempelCari" placeholder="Cari nama / no. WA" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccc;border-radius:10px;font-size:15px;margin-bottom:8px;" oninput="cariStempelNanti()" onkeydown="if(event.key==='Enter') cariStempel()">
     <div id="stempelKodeBox"></div>
     <div id="stempelDaftar" style="font-size:14px;">Memuat…</div>
     <div style="font-weight:800;margin:10px 0 4px;font-size:15px;">Klaim scan hari ini</div>
@@ -8480,11 +8480,11 @@ async function loadStokCup(){
 
 // ================== STEMPEL PELANGGAN (Es Teh Original besar, 10 = gratis 1) ==================
 // Pembeli scan QR di meja (stempel.html) setelah bayar -> stempel otomatis. Kasir: lihat notifikasi klaim
-// (bisa Batalkan kalau salah orang), tambah stempel manual, tukar kode hadiah -> transaksi gratis otomatis.
+// (bisa Batalkan kalau salah orang), tambah stempel manual. Hadiah ditukar PELANGGAN SENDIRI di halaman stempel (11 Des 2026):
+// kasir hanya menerima notifikasi "🎁 hadiah ditukar" lalu membuatkan minumannya (tanpa kode, tanpa tombol).
 let stempelPantauTimer = null, stempelSejak = null, stempelSudahTampil = new Set(), stempelCariTimer = null;
 const escS = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const jamWIB = t => new Date(t).toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit', timeZone:'Asia/Jakarta' }).replace(':','.');
-function bolehTukarHadiah(){ const r = currentProfile && currentProfile.role; return r === 'kasir' || r === 'owner' || r === 'admin'; }
 function mulaiPantauStempel(){
   if(stempelPantauTimer) clearInterval(stempelPantauTimer);
   const r = currentProfile && currentProfile.role;
@@ -8509,15 +8509,21 @@ async function pantauStempel(){
 function tampilNotifStempel(k){
   const wadah = document.getElementById('stempelNotifWadah'); if(!wadah) return;
   const el = document.createElement('div');
-  el.style.cssText = 'background:#1f7a3a;color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.35);';
-  el.innerHTML = `<span style="font-size:30px;">🧋</span>
+  const tukar = k.jenis === 'tukar';
+  el.style.cssText = `background:${tukar ? '#d35400' : '#1f7a3a'};color:#fff;border-radius:14px;padding:14px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.35);`;
+  el.innerHTML = tukar
+    ? `<span style="font-size:30px;">🎁</span>
+    <div style="flex:1;min-width:0;"><div style="font-size:19px;font-weight:900;">HADIAH DITUKAR</div>
+    <div style="font-size:15px;"><b>${escS(k.nama)}</b> · ${jamWIB(k.created_at)} · buatkan 1 Es Teh Original besar GRATIS</div></div>
+    <button style="background:none;border:none;color:#fff;font-size:28px;line-height:1;padding:0 6px;cursor:pointer;" title="Tutup">×</button>`
+    : `<span style="font-size:30px;">🧋</span>
     <div style="flex:1;min-width:0;"><div style="font-size:19px;font-weight:900;">+${k.jumlah} stempel</div>
     <div style="font-size:15px;"><b>${escS(k.nama)}</b> · ${jamWIB(k.created_at)}</div></div>
     <button style="background:none;border:none;color:#fff;font-size:28px;line-height:1;padding:0 6px;cursor:pointer;" title="Tutup">×</button>`;
   el.querySelector('button').onclick = () => el.remove();
   wadah.appendChild(el);
-  while(wadah.children.length > 3) wadah.firstChild.remove();
-  setTimeout(() => el.remove(), 90000);
+  while(wadah.children.length > 4) wadah.firstChild.remove();
+  setTimeout(() => el.remove(), tukar ? 600000 : 90000);
 }
 // Kotak konfirmasi sendiri (pengganti confirm() bawaan HP yang tombolnya "Batal"/"Oke" membingungkan)
 function konfirmasiStempel(judul, isiTeks, labelYa){
@@ -8556,7 +8562,7 @@ async function cariStempel(){
   const q = document.getElementById('stempelCari').value.trim();
   document.getElementById('stempelKodeBox').innerHTML = '';
   // Daftar pelanggan disembunyikan sampai dicari, supaya halaman simpel
-  if(!q){ box.innerHTML = '<div style="font-size:12px;color:#333;margin:-2px 0 4px;">Daftar pelanggan muncul kalau dicari (untuk +1, 🔑 PIN, tukar hadiah).</div>'; return; }
+  if(!q){ box.innerHTML = '<div style="font-size:12px;color:#333;margin:-2px 0 4px;">Daftar pelanggan muncul kalau dicari (untuk +1, 🔑 PIN).</div>'; return; }
   const { data, error } = await sb.rpc('stempel_cari', { p_cari: q });
   if(error){ box.textContent = 'Gagal memuat: ' + error.message; return; }
   if(document.getElementById('stempelCari').value.trim() !== q) return; // sudah diketik lagi
@@ -8566,12 +8572,11 @@ async function cariStempel(){
 function htmlPelangganStempel(data){
   const role = currentProfile && currentProfile.role;
   return data.map(p => {
-    const hadiah = p.kode ? `<div style="font-size:12px;color:#a06000;">🎁 kode ${escS(p.kode)}</div>` : '';
-    const btnGratis = p.kode && bolehTukarHadiah() ? `<button class="mini-stempel" style="background:#e8b923;" onclick="tukarHadiahStempel('${escS(p.kode)}','${escS(p.nama)}')">🎁 Gratis</button>` : '';
+    const hadiah = p.stempel >= 10 ? `<div style="font-size:12px;color:#a06000;">🎁 hadiah siap — pelanggan menukar sendiri di HP-nya</div>` : '';
     const btnBlokir = (role === 'owner' || role === 'admin') ? `<button class="mini-stempel" style="background:#eee;" onclick="blokirStempel('${p.id}', ${!p.diblokir}, '${escS(p.nama)}')">${p.diblokir ? 'Buka blokir' : '⛔'}</button>` : '';
     return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #eee;padding:8px 0;${p.diblokir ? 'opacity:.5;' : ''}">
       <div><b>${escS(p.nama)}</b> · ${escS(p.wa)}<div style="font-size:12px;color:#333;">${Math.min(p.stempel,10)}/10 · total ${p.total_cup} cup${p.terakhir_klaim ? ' · terakhir ' + new Date(p.terakhir_klaim).toLocaleDateString('id-ID',{day:'numeric',month:'short',timeZone:'Asia/Jakarta'}) + ' ' + jamWIB(p.terakhir_klaim) : ''}${p.diblokir ? ' · DIBLOKIR' : ''}</div>${hadiah}</div>
-      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">${btnGratis}<button class="mini-stempel" style="background:#e8f2e9;" onclick="tambahStempelManual('${p.id}','${escS(p.nama)}')">+1</button><button class="mini-stempel" style="background:#eee;" title="Atur PIN baru (pelanggan lupa PIN)" onclick="resetPinStempel('${p.id}','${escS(p.nama)}')">🔑</button>${btnBlokir}</div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;"><button class="mini-stempel" style="background:#e8f2e9;" onclick="tambahStempelManual('${p.id}','${escS(p.nama)}')">+1</button><button class="mini-stempel" style="background:#eee;" title="Atur PIN baru (pelanggan lupa PIN)" onclick="resetPinStempel('${p.id}','${escS(p.nama)}')">🔑</button>${btnBlokir}</div>
     </div>`;
   }).join('');
 }
@@ -8602,10 +8607,10 @@ async function muatKlaimStempel(){
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #f0f0f0;' + (k.dibatalkan_at ? 'opacity:.5;' : '');
     row.innerHTML = `<div style="min-width:0;"><div style="font-size:17px;font-weight:800;${k.dibatalkan_at ? 'text-decoration:line-through;' : ''}">${escS(k.nama)}</div>
-        <div style="font-size:13px;color:#333;">${jamWIB(k.created_at)}${k.dibatalkan_at ? ' · dibatalkan' : ' · ' + Math.min(k.stempel, 10) + '/10'}</div></div>
+        <div style="font-size:13px;color:#333;">${jamWIB(k.created_at)}${k.dibatalkan_at ? ' · dibatalkan' : (k.jenis === 'tukar' ? ' · ditukar sendiri, sisa ' + k.stempel : ' · ' + Math.min(k.stempel, 10) + '/10')}</div></div>
       <div style="display:flex;gap:8px;align-items:center;flex-shrink:0;">
-        <span style="background:${k.dibatalkan_at ? '#999' : '#1f7a3a'};color:#fff;font-weight:900;font-size:20px;border-radius:10px;padding:6px 12px;white-space:nowrap;">+${k.jumlah} 🧋</span>
-        ${k.dibatalkan_at ? '' : '<button class="mini-stempel" style="background:#c0392b;color:#fff;">✖ Batalkan</button>'}
+        <span style="background:${k.dibatalkan_at ? '#999' : (k.jenis === 'tukar' ? '#d35400' : '#1f7a3a')};color:#fff;font-weight:900;font-size:20px;border-radius:10px;padding:6px 12px;white-space:nowrap;">${k.jenis === 'tukar' ? '🎁 Hadiah' : '+' + k.jumlah + ' 🧋'}</span>
+        ${(k.dibatalkan_at || k.jenis === 'tukar') ? '' : '<button class="mini-stempel" style="background:#c0392b;color:#fff;">✖ Batalkan</button>'}
       </div>`;
     const b = row.querySelector('button');
     if(b) b.onclick = () => batalkanKlaimStempel(k.id, k.nama, k.jumlah);
@@ -8619,7 +8624,7 @@ async function tambahStempelManual(id, nama){
   if(!(n >= 1 && n <= 5)){ alert('Isi angka 1–5'); return; }
   const { data, error } = await sb.rpc('stempel_tambah', { p_pelanggan: id, p_jumlah: n, p_cabang: getActiveCabangId() });
   if(error){ alert('Gagal: ' + error.message); return; }
-  showSuccessToast('🎟️', `+${n} stempel untuk ${nama}`, `Sekarang ${Math.min(data.stempel,10)}/10${data.hadiah_kode ? ' · 🎁 dapat hadiah!' : ''}`);
+  showSuccessToast('🎟️', `+${n} stempel untuk ${nama}`, `Sekarang ${Math.min(data.stempel,10)}/10${data.bisa_tukar ? ' · 🎁 hadiah siap ditukar pelanggan' : ''}`);
   muatStempel();
 }
 async function resetPinStempel(id, nama){
@@ -8628,13 +8633,6 @@ async function resetPinStempel(id, nama){
   const { error } = await sb.rpc('stempel_reset_pin', { p_pelanggan: id, p_pin: pin.trim() });
   if(error){ alert('Gagal: ' + error.message); return; }
   showSuccessToast('🔑', `PIN ${nama} sudah diganti`, 'Sekarang bisa pulihkan stempel pakai nomor WA + PIN baru');
-}
-async function tukarHadiahStempel(kode, nama){
-  if(!confirm(`Tukar hadiah ${nama} (kode ${kode})?\n\nOtomatis tercatat 1 Es Teh Original besar GRATIS (Rp0) dan stempelnya dikurangi 10.`)) return;
-  const { data, error } = await sb.rpc('stempel_tukar', { p_kode: kode, p_cabang: getActiveCabangId() });
-  if(error){ alert('Gagal: ' + error.message); return; }
-  showSuccessToast('🎁', `${nama} dapat 1 Original besar GRATIS`, `Silakan buatkan. Sisa stempel ${data.stempel}/10`);
-  muatStempel();
 }
 async function blokirStempel(id, blokir, nama){
   if(!confirm(`${blokir ? 'Blokir' : 'Buka blokir'} ${nama}?${blokir ? '\n\nPelanggan yang diblokir tidak bisa ambil stempel.' : ''}`)) return;

@@ -120,8 +120,15 @@ function kartuStatus(st, baru=0){
   const n = st.stempel || 0;
   let h = gridStempel(n, baru) + `<div class="jumlah">${Math.min(n,10)} / 10${n >= 10 ? ' 🎉' : ''}</div>`;
   if(n < 10) h += `<div class="kecil">Tinggal <b>${10 - n} lagi</b> dapat 1 Es Teh Original besar GRATIS!</div>`;
-  if(st.hadiah_kode){
-    h += `<div class="kartu kode"><div class="kecil">Tunjukkan kode ini ke kasir</div><div class="angka">${esc(st.hadiah_kode)}</div><div class="kecil">Berlaku sampai hari ini 23.59 · tukar dengan 1 Es Teh Original besar GRATIS</div></div>`;
+  // 2026-12-11: hadiah ditukar pelanggan sendiri di outlet (scan QR meja kasir + GPS), tanpa kode & tanpa tombol kasir. Tidak hangus.
+  if(n >= 10){
+    if(kodeQR()){
+      h += `<div class="kartu kode"><b>🎁 Hadiahmu siap!</b><div class="kecil" style="margin:4px 0 10px">Tukar 10 stempel dengan 1 Es Teh Original besar GRATIS. Bisa kapan saja, tidak hangus.</div>
+        <button class="btn" id="tukarBtn" onclick="tukarHadiah()">🎁 Tukar hadiah sekarang</button><div class="salah" id="tukarSalah"></div>
+        <div class="kecil">📍 Butuh izin lokasi untuk memastikan kamu ada di outlet.</div></div>`;
+    } else {
+      h += `<div class="kartu kode"><b>🎁 Hadiahmu siap!</b><div class="kecil" style="margin-top:4px">Datang ke outlet, scan QR di meja kasir, lalu tekan <b>Tukar hadiah</b>. Tidak hangus, bisa kapan saja.</div></div>`;
+    }
   }
   return h;
 }
@@ -237,7 +244,7 @@ function tampilKartuSaja(){
   const st = statusSaya, penuh = st.stempel >= 10;
   atas(penuh ? 'Selamat, ' + st.nama + '!' : 'Hai, ' + st.nama + '!', penuh ? '🎁' : '🌲', penuh);
   isi().innerHTML = `<div class="kartu">${kartuStatus(st)}</div>
-    <div class="kartu err kuning"><b>Mau ambil stempel?</b><div class="kecil" style="margin:4px 0 10px">Setelah bayar Es Teh Original besar, scan QR di meja kasir.</div>
+    <div class="kartu err kuning"><b>${penuh ? 'Mau tukar hadiah?' : 'Mau ambil stempel?'}</b><div class="kecil" style="margin:4px 0 10px">${penuh ? 'Scan QR di meja kasir, lalu tekan Tukar hadiah.' : 'Setelah bayar Es Teh Original besar, scan QR di meja kasir.'}</div>
     <button class="btn" onclick="bukaScanner()">📷 Scan QR di meja kasir</button></div>` + tombolGantiAkun();
 }
 // ---------- scanner QR di dalam halaman ----------
@@ -346,6 +353,34 @@ async function ambilStempel(){
     kartuStatus(data, Math.min(data.tambah, data.stempel)) +
     `<div class="kecil" style="margin-top:8px">💡 Simpan halaman ini di layar utama HP biar gampang cek stempel.</div>`;
 }
+async function tukarHadiah(){
+  const btn = document.getElementById('tukarBtn'), salah = document.getElementById('tukarSalah');
+  if(!confirm('Tukar 10 stempel dengan 1 Es Teh Original besar GRATIS sekarang?')) return;
+  btn.disabled = true; btn.textContent = '⏳ Menukar… (izinkan lokasi)'; salah.textContent = '';
+  let pos;
+  try{ pos = await ambilLokasi(); }
+  catch(e){
+    btn.disabled = false; btn.textContent = '🎁 Tukar hadiah sekarang';
+    salah.textContent = e && e.code === 1
+      ? 'Izin lokasi ditolak. Izinkan Lokasi untuk halaman ini (ikon gembok di atas → Izin → Lokasi), lalu coba lagi.'
+      : 'Lokasi belum terbaca. Nyalakan GPS/Lokasi HP, lalu coba lagi.';
+    return;
+  }
+  btn.textContent = 'Menukar…';
+  const { data, error } = await sb.rpc('stempel_tukar_mandiri', { p_token: bacaToken(), p_kode: kodeQR(),
+    p_lat: pos.coords.latitude, p_lng: pos.coords.longitude, p_akurasi: pos.coords.accuracy });
+  if(error){
+    btn.disabled = false; btn.textContent = '🎁 Tukar hadiah sekarang';
+    salah.textContent = pesanError(error);
+    return;
+  }
+  statusSaya = data;
+  const jam = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }).replace(':', '.');
+  atas('Hadiah ditukar, ' + data.nama + '!', '🎉', true);
+  isi().innerHTML = `<p class="big">🎁 GRATIS</p><div class="kartu kode"><b>1 Es Teh Original besar</b><div class="kecil">ditukar ${esc(jam)} · kasir sudah diberi tahu, tunggu minumanmu ya 🧋</div></div>` +
+    kartuStatus(data) +
+    `<div class="kecil" style="margin-top:8px">💡 Simpan halaman ini di layar utama HP biar gampang cek stempel.</div>`;
+}
 function tampilAlasan(c){
   const st = statusSaya, penuh = st.stempel >= 10;
   atas(penuh ? 'Selamat, ' + st.nama + '!' : 'Hai, ' + st.nama + '!', penuh ? '🎁' : '🌲', penuh);
@@ -359,10 +394,10 @@ function tampilAlasan(c){
     kotak = `<div class="kartu err"><div class="ik">🧋</div><b>Pesanan terakhir bukan Original besar</b><div class="kecil">Stempel khusus Es Teh Original <b>besar</b>.</div></div>`;
   } else if(c.alasan === 'diblokir'){
     kotak = `<div class="kartu err"><div class="ik">⛔</div><b>Akun stempel diblokir</b><div class="kecil">Hubungi kasir ya.</div></div>`;
-  } else if(st.hadiah_kode){
+  } else if(st.stempel >= 10){
     kotak = '';
   } else {
-    kotak = `<div class="kartu err"><div class="ik">🙏</div><b>Tidak ada pesanan yang bisa diambil</b><div class="kecil">Scan <b>langsung</b> setelah bayar, sebelum kasir melayani pembeli berikutnya.</div></div>`;
+    kotak = `<div class="kartu err"><div class="ik">🙏</div><b>Tidak ada pesanan yang bisa diambil</b><div class="kecil">Scan <b>langsung</b> setelah bayar (maksimal 30 detik), sebelum kasir melayani pembeli berikutnya.</div></div>`;
   }
   isi().innerHTML = kotak + `<div class="kartu">${kartuStatus(st)}</div><button class="link" onclick="mulai()">🔄 Muat ulang</button>` + tombolGantiAkun();
 }
