@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kasir Es Teh S.O.L.O">
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Kasir%20Es%20Teh%20S.O.L.O%22%2C%22short_name%22%3A%22Es%20Teh%20S.O.L.O%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23faf6ec%22%2C%22theme_color%22%3A%22%230c1f14%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%25270%25200%2520200%2520200%2527%253E%253Crect%2520width%3D%2527200%2527%2520height%3D%2527200%2527%2520rx%3D%252740%2527%2520fill%3D%2527%25230c1f14%2527%2F%253E%253Ccircle%2520cx%3D%2527100%2527%2520cy%3D%2527100%2527%2520r%3D%252780%2527%2520fill%3D%2527%2523f7f4ea%2527%2F%253E%253Ctext%2520x%3D%2527100%2527%2520y%3D%2527135%2527%2520font-size%3D%2527100%2527%2520text-anchor%3D%2527middle%2527%253E%25F0%259F%258C%25B2%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
-<meta name="app-version" content="2026-12-20.1">
+<meta name="app-version" content="2026-12-11.1">
 <script>
 // ===== VERSI APLIKASI =====
 // Satu-satunya tempat nomor versi: tag <meta name="app-version"> di atas. Naikkan setiap publish
@@ -1449,9 +1449,9 @@ if(APP_KASIR){
     </div>
 
     <div class="dash-section">
-      <h3>🕒 Absen Masuk &amp; Keluar</h3>
-      <p style="font-size:13px;color:#fff;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.6);margin-bottom:12px;">Absen masuk tercatat otomatis saat kasir login, absen keluar saat logout / akhiri shift. (Absen foto + QR dihapus 20 Des 2026.)</p>
-      <div style="display:none;"><!-- absen foto dihapus 2026-12-20 (permintaan Owner), disembunyikan -->
+      <h3>📸 Absen Masuk (Foto + QR)</h3>
+      <p style="font-size:13px;color:#fff;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.6);margin-bottom:12px;">Kasir wajib selfie + senyum di depan mesin sealer yang ditempel stiker QR. Jam masuk dihitung saat verifikasi berhasil.</p>
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--page-bg);padding:12px;border-radius:10px;margin-bottom:10px;">
         <span style="font-size:13px;font-weight:700;">Wajib absen foto untuk Kasir</span>
         <input type="checkbox" id="absenWajibToggle" style="width:22px;height:22px;">
       </div>
@@ -1464,7 +1464,7 @@ if(APP_KASIR){
         <input type="checkbox" id="akhiriShiftToggle" style="width:22px;height:22px;flex-shrink:0;">
       </div>
       <button class="header-btn gold" onclick="simpanPengaturanAbsen()">Simpan Pengaturan Absen</button>
-      <div id="absenStikerList" style="display:none;"></div>
+      <div id="absenStikerList" style="margin-top:12px;"></div>
     </div>
 
     <div class="dash-section" style="margin-bottom:0;">
@@ -2490,11 +2490,10 @@ async function ambilPengaturanAbsen(){
   try{
     if(navigator.onLine){
       const { data, error } = await sb.rpc('pengaturan_absen');
-      if(!error && data){ data.wajib = false; absenCfg = data; try{ localStorage.setItem('absenCfg', JSON.stringify(data)); }catch(e){} return data; }
+      if(!error && data){ absenCfg = data; try{ localStorage.setItem('absenCfg', JSON.stringify(data)); }catch(e){} return data; }
     }
   }catch(e){}
   try{ absenCfg = JSON.parse(localStorage.getItem('absenCfg') || 'null'); }catch(e){ absenCfg = null; }
-  if(absenCfg) absenCfg.wajib = false; // 2026-12-20: absen foto dihapus, absen cukup masuk (login) & keluar (logout)
   return absenCfg || { wajib:false, radius:35, akhiri_shift:false };
 }
 
@@ -2812,7 +2811,7 @@ async function loadPengaturanAbsenOwner(){
 }
 
 async function simpanPengaturanAbsen(){
-  const wajib = false; // absen foto dihapus 2026-12-20
+  const wajib = document.getElementById('absenWajibToggle').checked;
   const radius = Number(document.getElementById('absenRadiusInput').value);
   const akhiri = document.getElementById('akhiriShiftToggle').checked;
   const { data, error } = await sb.rpc('set_pengaturan_absen', { p_wajib: wajib, p_radius: radius });
@@ -2820,7 +2819,7 @@ async function simpanPengaturanAbsen(){
   const r2 = await sb.rpc('set_akhiri_shift', { p_aktif: akhiri });
   if(r2.error){ alert('Gagal menyimpan akhiri shift: ' + r2.error.message); return; }
   await ambilPengaturanAbsen();
-  alert((data || 'Tersimpan') + `\nAkhiri shift otomatis: ${akhiri ? 'ON' : 'OFF'}`);
+  alert((data || 'Tersimpan') + `\nAbsen foto: ${wajib ? 'WAJIB' : 'tidak wajib'}\nAkhiri shift otomatis: ${akhiri ? 'ON' : 'OFF'}`);
 }
 
 async function gantiKodeAbsen(cabangId, nama){
