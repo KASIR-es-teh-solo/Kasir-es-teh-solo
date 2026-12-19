@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kasir Es Teh S.O.L.O">
 <link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Kasir%20Es%20Teh%20S.O.L.O%22%2C%22short_name%22%3A%22Es%20Teh%20S.O.L.O%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23faf6ec%22%2C%22theme_color%22%3A%22%230c1f14%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg%2520xmlns%3D%2527http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%2527%2520viewBox%3D%25270%25200%2520200%2520200%2527%253E%253Crect%2520width%3D%2527200%2527%2520height%3D%2527200%2527%2520rx%3D%252740%2527%2520fill%3D%2527%25230c1f14%2527%2F%253E%253Ccircle%2520cx%3D%2527100%2527%2520cy%3D%2527100%2527%2520r%3D%252780%2527%2520fill%3D%2527%2523f7f4ea%2527%2F%253E%253Ctext%2520x%3D%2527100%2527%2520y%3D%2527135%2527%2520font-size%3D%2527100%2527%2520text-anchor%3D%2527middle%2527%253E%25F0%259F%258C%25B2%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22any%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
-<meta name="app-version" content="kasir-2026-12-11.1">
+<meta name="app-version" content="kasir-2026-12-19.1">
 <script>
 // ===== VERSI APLIKASI =====
 // Satu-satunya tempat nomor versi: tag <meta name="app-version"> di atas. Naikkan setiap publish
@@ -1534,6 +1534,17 @@ if(APP_KASIR){
     </div>
     <div id="opnameHasil" class="hidden"></div>
     <button class="modal-close" id="opnameTutupBtn" onclick="tutupOpname()">Batal</button>
+  </div>
+</div>
+
+<!-- KIRIMAN MASUK dari Gudang: karyawan hitung barang lalu tekan Terima (gudang_terima) -->
+<div class="overlay" id="kirimanOverlay">
+  <div class="modal" style="max-width:380px;">
+    <h3>📦 Kiriman dari Gudang</h3>
+    <p style="margin-top:0;font-size:13px;">Hitung barangnya dulu. Kalau jumlahnya kurang, ubah angkanya sesuai yang datang, lalu tekan <b>Terima</b>.</p>
+    <div class="login-error" id="kirimanError"></div>
+    <div id="kirimanList" style="display:grid;gap:10px;margin-bottom:12px;"></div>
+    <button class="modal-close" onclick="document.getElementById('kirimanOverlay').classList.remove('show')">Tutup</button>
   </div>
 </div>
 
@@ -4251,7 +4262,7 @@ const AKSI_MENU = {
   log:()=>showDashPanel('logaktivitas'), riwayatkas:()=>showDashPanel('riwayatkas'),
   sop:()=>showSOPView(), karyawan:()=>showDashPanel('karyawan'), pengaturan:()=>showSettingsView(),
   pengaturanKasir:()=>bukaPengaturanKasir(), password:()=>openGantiPasswordModal(), izin:()=>bukaIzinKeluarModal(),
-  opname:()=>bukaOpname(), opnameKasir:()=>bukaOpnameKasir(), uangLaci:()=>tampilkanGrid('uangLaci'), keluar:()=>doLogout()
+  opname:()=>bukaOpname(), opnameKasir:()=>bukaOpnameKasir(), kirimanMasuk:()=>bukaKirimanMasuk(), uangLaci:()=>tampilkanGrid('uangLaci'), keluar:()=>doLogout()
 };
 function jalankanMenu(k){ const f = AKSI_MENU[k]; if(f) f(); }
 // [ikon, nama, aksi]
@@ -4392,7 +4403,7 @@ function tampilkanBeranda(){
       <div><b id="bdKe4">${ringKe4[0]}</b><small>${ringKe4[1]}</small></div>
     </div>
     <div id="bdPeringatan" class="bd-peringatan hidden"></div>
-    <div class="bd-kats bd-utama">${htmlKotakMenu('Menu Utama', menuRoleIni().kategori.flatMap(([j, items]) => items).concat(isKasirBd && opnameKasirSt && opnameKasirSt.menu_buka ? [['📋', opnameKasirSt.hitung_ulang ? 'Hitung Ulang SO' : (opnameKasirSt.sudah_kirim ? 'Stok Opname ✓' : 'Stok Opname'), 'opnameKasir']] : []))}</div>`;
+    <div class="bd-kats bd-utama">${htmlKotakMenu('Menu Utama', menuRoleIni().kategori.flatMap(([j, items]) => items).concat(isKasirBd && opnameKasirSt && opnameKasirSt.menu_buka ? [['📋', opnameKasirSt.hitung_ulang ? 'Hitung Ulang SO' : (opnameKasirSt.sudah_kirim ? 'Stok Opname ✓' : 'Stok Opname'), 'opnameKasir']] : []).concat(isKasirBd && kirimanMasukSt.length ? [['📦', 'Kiriman Masuk (' + kirimanMasukSt.length + ')', 'kirimanMasuk']] : []))}</div>`;
   simpanViewState({ type:'beranda' });
   isiRingkasBeranda(role);
 }
@@ -7599,7 +7610,7 @@ async function opnameStatus(cabangId){
 let opnameSudahDiingatkan = false;
 async function cekJadwalOpname(){
   if(!navigator.onLine || !currentProfile || currentProfile.role === 'owner') return;
-  if(currentProfile.role === 'kasir'){ cekOpnameKasir(); return; }
+  if(currentProfile.role === 'kasir'){ cekOpnameKasir(); cekKirimanMasuk(); return; }
   try{
     const { aktif, perlu } = await opnameStatus(getActiveCabangId());
     const el = document.querySelector('.v[data-v="opname"]');
@@ -7791,6 +7802,52 @@ async function kirimOpnameKasir(){
   hasil.classList.remove('hidden');
   document.getElementById('opnameTutupBtn').textContent = 'Selesai';
   cekOpnameKasir();
+}
+
+// ================== KIRIMAN MASUK DARI GUDANG ==================
+// Stok rombong baru bertambah setelah karyawan menekan Terima. Kiriman yang belum diterima tidak ikut dihitung di SO.
+let kirimanMasukSt = [], kirimanMasukTimer = null, kirimanMasukToast = '';
+async function cekKirimanMasuk(){
+  try{
+    const { data, error } = await sb.rpc('gudang_kiriman_masuk', { p_cabang: getActiveCabangId() });
+    if(!error && Array.isArray(data)){
+      const lama = JSON.stringify(kirimanMasukSt.map(k => k.kiriman_id)); kirimanMasukSt = data;
+      if(lama !== JSON.stringify(data.map(k => k.kiriman_id)) && !document.getElementById('berandaView').classList.contains('hidden')) tampilkanBeranda();
+      const kunci = data.map(k => k.kiriman_id).join(',');
+      if(kunci && kunci !== kirimanMasukToast){ kirimanMasukToast = kunci; showSuccessToast('📦', 'Ada kiriman dari gudang', 'Hitung barangnya, lalu tekan Terima di menu Kiriman Masuk.'); }
+    }
+  }catch(e){}
+  if(!kirimanMasukTimer) kirimanMasukTimer = setInterval(cekKirimanMasuk, 2 * 60 * 1000);
+}
+function bukaKirimanMasuk(){
+  document.getElementById('kirimanError').classList.remove('show');
+  const list = document.getElementById('kirimanList');
+  if(!kirimanMasukSt.length){ list.innerHTML = '<div class="empty-msg">Tidak ada kiriman yang menunggu.</div>'; }
+  else list.innerHTML = kirimanMasukSt.map((k, i) => `<div style="border:1px solid var(--line-soft);border-radius:12px;padding:10px;">
+      <div style="font-size:12px;opacity:.8;margin-bottom:6px;">Dikirim ${escTG(k.dibuat)}${k.darurat ? ' · <b>darurat</b>' : ''}${k.catatan ? ' · ' + escTG(k.catatan) : ''}</div>
+      ${(k.barang || []).map((b, j) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;">
+        <span style="font-size:13.5px;"><b>${escTG(b.barang)}</b><br><small style="opacity:.75;">dikirim ${escTG(b.kemasan)} ${escTG(b.kemasan_nama)}</small></span>
+        <input type="number" inputmode="decimal" min="0" step="any" id="km_${i}_${j}" value="${Number(b.kemasan)}" style="width:76px;text-align:center;font-size:16px;font-weight:700;padding:6px;border-radius:8px;border:1px solid var(--line-soft);">
+      </div>`).join('')}
+      <button class="login-btn" style="margin-top:8px;" onclick="terimaKiriman(${i})">✅ Terima</button>
+    </div>`).join('');
+  document.getElementById('kirimanOverlay').classList.add('show');
+}
+async function terimaKiriman(i){
+  const k = kirimanMasukSt[i]; if(!k) return;
+  const err = document.getElementById('kirimanError'); err.classList.remove('show');
+  const kurang = [];
+  for(let j = 0; j < (k.barang || []).length; j++){
+    const b = k.barang[j], v = Number(String(document.getElementById(`km_${i}_${j}`).value).replace(',', '.'));
+    if(!(v >= 0) || v > Number(b.kemasan)){ err.textContent = `${b.barang}: jumlah diterima 0 sampai ${b.kemasan}.`; err.classList.add('show'); return; }
+    if(v < Number(b.kemasan)) kurang.push({ kunci: b.kunci, kemasan_terima: v, teks: `${b.barang} kurang ${Number(b.kemasan) - v} ${b.kemasan_nama}` });
+  }
+  if(!confirm(kurang.length ? 'Ada yang kurang:\n' + kurang.map(x => '• ' + x.teks).join('\n') + '\n\nTerima dengan jumlah ini?' : 'Semua barang sudah dihitung dan cocok?')) return;
+  const { data, error } = await sb.rpc('gudang_terima', { p_kiriman: k.kiriman_id, p_item: kurang.length ? kurang.map(({ kunci, kemasan_terima }) => ({ kunci, kemasan_terima })) : null });
+  if(error){ err.textContent = 'Gagal: ' + error.message; err.classList.add('show'); return; }
+  showSuccessToast('📦', 'Kiriman diterima', data && data.lengkap ? 'Stok rombong sudah bertambah.' : 'Yang kurang sudah dicatat, admin mengabari Boss.');
+  await cekKirimanMasuk();
+  if(kirimanMasukSt.length) bukaKirimanMasuk(); else document.getElementById('kirimanOverlay').classList.remove('show');
 }
 
 // ================== BARANG RUSAK / TERBUANG ==================

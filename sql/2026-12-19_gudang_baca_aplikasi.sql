@@ -1,0 +1,5 @@
+-- Fungsi baca untuk aplikasi Gudang (gudang/index.html): riwayat kiriman & daftar patokan per outlet.
+-- Isi persis seperti yang dipasang lewat migrasi gudang_baca_aplikasi (19 Des 2026).
+-- gudang_kiriman_riwayat(p_hari int default 30) -> kiriman N hari terakhir + isi + pengirim/penerima
+-- gudang_patokan_daftar() -> daftar outlet (pakai_gudang) + semua patokan + sisa stok outlet
+-- Keduanya khusus Owner/Admin (is_admin_or_owner), execute hanya untuk authenticated.

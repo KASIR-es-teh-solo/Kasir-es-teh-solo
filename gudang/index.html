@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="app-version" content="gudang-2026-12-19.1">
+<meta name="theme-color" content="#0b1a12">
+<title>Gudang</title>
+<link rel="icon" href="ikon-192.png?v=1">
+<link rel="apple-touch-icon" href="ikon-192.png?v=1">
+<link rel="manifest" href="manifest.json?v=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.1"></script>
+<style>
+  /* Gudang: aplikasi terpisah (Owner & Admin). Gaya sama dengan Tandon Dollar / Pusat Kendali (gelap + emas). */
+  :root{ --emas:#c9a94a; --emas1:#e2c05c; --emas2:#a87d1e; --teks:#e8efe9; --redup:#9fb3a6; --redup2:#8ea596;
+    --kaca:rgba(255,255,255,.05); --garis:rgba(255,255,255,.09); --hijau:#5fd38a; --merah:#ef8a80; --kuning:#f1d27a; }
+  *{box-sizing:border-box;}
+  html,body{margin:0;min-height:100%;}
+  body{font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;-webkit-font-smoothing:antialiased;color:var(--teks);
+    background:#0b1a12 url(../latar.jpg) center/cover fixed;}
+  .layar{min-height:100vh;background:linear-gradient(180deg,rgba(8,20,13,.66),rgba(8,20,13,.94) 380px,rgba(8,20,13,.96));}
+  .wrap{max-width:640px;margin:0 auto;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px, env(safe-area-inset-right,0px)) 40px max(16px, env(safe-area-inset-left,0px));}
+  button,select,input{font-family:inherit;}
+  .t{font-size:10.5px;letter-spacing:1.6px;color:var(--emas);font-weight:700;}
+  h1{margin:3px 0 0;font-size:21px;font-weight:700;}
+  .d{font-size:12px;color:var(--redup);margin-top:2px;}
+  .seg{display:flex;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:3px;margin:14px 0 10px;}
+  .seg button{flex:1;border:0;background:transparent;font-size:12.5px;font-weight:700;padding:9px 4px;border-radius:8px;color:var(--redup);cursor:pointer;}
+  .seg button.on{background:var(--emas);color:#10140c;}
+  .kotak{background:var(--kaca);border:1px solid var(--garis);border-radius:14px;padding:4px 14px;margin-top:10px;}
+  .baris{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.07);font-size:13.5px;}
+  .baris:first-child{border-top:0;}
+  .baris small{display:block;font-size:11.5px;color:var(--redup2);margin-top:2px;}
+  .n{font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right;}
+  .tag{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:20px;margin-left:6px;vertical-align:middle;}
+  .tag.merah{background:rgba(239,138,128,.18);color:var(--merah);} .tag.kuning{background:rgba(241,210,122,.15);color:var(--kuning);}
+  .tag.hijau{background:rgba(95,211,138,.15);color:var(--hijau);} .tag.abu{background:rgba(255,255,255,.08);color:var(--redup);}
+  .info{background:rgba(201,169,74,.12);border:1px solid rgba(201,169,74,.4);border-radius:12px;padding:11px 13px;font-size:12.5px;line-height:1.5;margin-top:10px;}
+  .h{font-size:11px;letter-spacing:1.4px;color:var(--redup);font-weight:700;margin:18px 0 6px;}
+  .btn{border:1px solid rgba(201,169,74,.55);background:transparent;color:var(--emas1);border-radius:10px;padding:7px 11px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap;}
+  .btn.isi{background:var(--emas);color:#10140c;border-color:var(--emas);}
+  .btn.besar{width:100%;padding:12px;font-size:14.5px;margin-top:12px;}
+  .kosong{color:var(--redup2);font-size:12.5px;padding:12px 0;}
+  .keluar{width:100%;margin-top:18px;padding:10px;border:0;background:transparent;color:var(--redup2);font-weight:600;font-size:13px;cursor:pointer;}
+  .muat{color:var(--redup);text-align:center;padding:60px 10px;font-weight:600;}
+  .pilih{width:100%;font-size:14px;font-weight:600;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:#12251a;color:var(--teks);}
+  .jml{width:68px;text-align:center;font-size:16px;font-weight:800;padding:7px;border-radius:9px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--teks);}
+  .cek{width:20px;height:20px;accent-color:var(--emas);}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:flex-end;justify-content:center;z-index:50;padding:12px;}
+  .ov.on{display:flex;}
+  .md{background:#12251a;border:1px solid rgba(201,169,74,.4);border-radius:18px;padding:18px;width:100%;max-width:440px;max-height:90vh;overflow:auto;padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));}
+  .md h3{margin:0 0 4px;font-size:16px;} .md p{margin:0 0 12px;font-size:12.5px;color:var(--redup);}
+  .fld{margin-bottom:10px;} .fld label{display:block;font-size:12px;font-weight:700;color:var(--redup);margin-bottom:4px;}
+  .fld input{width:100%;font-size:17px;font-weight:700;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--teks);outline:none;}
+  .fld input.ket{font-size:14px;font-weight:500;}
+  .fld small{display:block;font-size:11.5px;margin-top:3px;color:var(--redup2);}
+  .tbl{display:flex;gap:8px;margin-top:8px;} .tbl button{flex:1;padding:12px;border-radius:11px;font-weight:800;font-size:15px;cursor:pointer;}
+  .bt-batal{background:transparent;border:1px solid rgba(255,255,255,.25);color:var(--teks);} .bt-ok{background:var(--emas);border:1px solid var(--emas);color:#10140c;}
+  .err{color:var(--merah);font-size:13px;font-weight:600;min-height:18px;margin-top:6px;}
+  .login{max-width:360px;margin:60px auto 0;background:var(--kaca);border:1px solid var(--garis);border-radius:18px;padding:20px;}
+  .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#1a1300;color:var(--emas1);border:1px solid var(--emas);padding:10px 16px;border-radius:12px;font-weight:700;font-size:13.5px;z-index:60;display:none;max-width:90vw;text-align:center;}
+  .merahT{color:var(--merah);} .hijauT{color:var(--hijau);} .kuningT{color:var(--kuning);}
+</style>
+</head>
+<body>
+<div class="layar"><div class="wrap">
+  <div id="muat" class="muat">Memuat Gudang…</div>
+
+  <div id="loginBox" class="login" style="display:none;">
+    <div class="t">GUDANG · ES TEH S.O.L.O</div>
+    <h1 style="margin-bottom:12px;">Masuk</h1>
+    <div class="fld"><label for="lgEmail">Email</label><input id="lgEmail" class="ket" type="email" autocomplete="username"></div>
+    <div class="fld"><label for="lgPass">Password</label><input id="lgPass" class="ket" type="password" autocomplete="current-password"></div>
+    <button class="btn isi besar" onclick="masuk()">Masuk</button>
+    <div class="err" id="lgErr"></div>
+  </div>
+
+  <div id="isi" style="display:none;">
+    <div class="t">GUDANG · ES TEH S.O.L.O</div>
+    <h1 id="sapa">Halo</h1>
+    <div class="d" id="tgl"></div>
+    <div class="seg" id="tab">
+      <button data-t="stok" class="on" onclick="pindahTab('stok')">Stok</button>
+      <button data-t="kirim" onclick="pindahTab('kirim')">Kirim</button>
+      <button data-t="kiriman" onclick="pindahTab('kiriman')">Kiriman</button>
+      <button data-t="patokan" onclick="pindahTab('patokan')">Patokan</button>
+    </div>
+    <div id="panel"></div>
+    <button class="keluar" onclick="keluar()">Keluar dari akun</button>
+  </div>
+</div></div>
+
+<!-- modal hitung stok gudang (Owner) -->
+<div class="ov" id="ovHitung"><div class="md">
+  <h3 id="hgJudul"></h3><p id="hgSub"></p>
+  <div class="fld"><label for="hgJumlah" id="hgLabel">Jumlah sekarang</label><input id="hgJumlah" type="number" inputmode="decimal" min="0" step="any"></div>
+  <div class="fld"><label for="hgAlasan">Keterangan</label><input id="hgAlasan" class="ket" placeholder="mis. SO gudang akhir bulan"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin:4px 0 6px;"><input type="checkbox" id="hgAwal" class="cek"> Ini stok awal gudang</label>
+  <div class="err" id="hgErr"></div>
+  <div class="tbl"><button class="bt-batal" onclick="tutup('ovHitung')">Batal</button><button class="bt-ok" id="hgOk">Simpan</button></div>
+</div></div>
+
+<!-- modal patokan (Owner) -->
+<div class="ov" id="ovPatokan"><div class="md">
+  <h3 id="ptJudul"></h3><p id="ptSub"></p>
+  <div class="fld"><label for="ptSisa" id="ptSisaLbl">Kirim kalau sisa di outlet</label><input id="ptSisa" type="number" inputmode="decimal" min="0" step="any"><small id="ptSisaInfo"></small></div>
+  <div class="fld"><label for="ptKirim" id="ptKirimLbl">Jumlah kirim</label><input id="ptKirim" type="number" inputmode="decimal" min="0" step="any"></div>
+  <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin:4px 0 6px;"><input type="checkbox" id="ptOto" class="cek"> Dihitung otomatis tiap tgl 1 & 15</label>
+  <div class="err" id="ptErr"></div>
+  <div class="tbl"><button class="bt-batal" onclick="tutup('ovPatokan')">Batal</button><button class="bt-ok" id="ptOk">Simpan</button></div>
+</div></div>
+
+<!-- modal konfirmasi -->
+<div class="ov" id="ovYakin"><div class="md">
+  <h3 id="ykJudul">Yakin?</h3><p id="ykIsi" style="white-space:pre-line;color:var(--teks);font-size:14px;"></p>
+  <div class="fld" id="ykAlasanBox" style="display:none;"><label for="ykAlasan">Alasan</label><input id="ykAlasan" class="ket"></div>
+  <div class="tbl"><button class="bt-batal" onclick="jawabYakin(false)">Batal</button><button class="bt-ok" onclick="jawabYakin(true)">Ya</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const sb = supabase.createClient("https://ywoytgapbshpzrdwdtel.supabase.co", "sb_publishable_yxfWIKFL9NbgcOZpnAqV-g_o6PhL0GK");
+let profil = null, tab = 'stok', st = null, pk = null, riw = null, outletKirim = null, outletPatokan = null;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const angkaID = n => Number(n).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+const isOwner = () => profil && profil.role === 'owner';
+// tampilkan angka satuan dasar: teh (ml) dalam pack, lainnya dalam satuannya (g / pcs)
+function tampil(nilai, b){
+  if(nilai == null) return '-';
+  if(b.satuan === 'ml') return angkaID(Number(nilai) / Number(b.kemasan_isi)) + ' pack';
+  return angkaID(nilai) + (b.satuan === 'gram' ? ' g' : ' ' + b.satuan);
+}
+const satuanInput = b => b.satuan === 'ml' ? 'pack' : (b.satuan === 'gram' ? 'gram' : b.satuan);
+const keDasar = (v, b) => b.satuan === 'ml' ? Number(v) * Number(b.kemasan_isi) : Number(v);
+const dariDasar = (v, b) => b.satuan === 'ml' ? Math.round(Number(v) / Number(b.kemasan_isi) * 100) / 100 : Number(v);
+function tutup(id){ document.getElementById(id).classList.remove('on'); }
+function buka(id){ document.getElementById(id).classList.add('on'); }
+function toast(t){ const el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => el.style.display = 'none', 2800); }
+let _yakin = null;
+function yakin(judul, isi, pakaiAlasan){
+  document.getElementById('ykJudul').textContent = judul; document.getElementById('ykIsi').textContent = isi;
+  document.getElementById('ykAlasanBox').style.display = pakaiAlasan ? '' : 'none'; document.getElementById('ykAlasan').value = '';
+  buka('ovYakin'); return new Promise(r => _yakin = r);
+}
+function jawabYakin(v){ tutup('ovYakin'); if(_yakin){ const r = _yakin; _yakin = null; r(v); } }
+
+async function mulai(){
+  document.getElementById('tgl').textContent = new Date().toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+  const { data: { session } } = await sb.auth.getSession();
+  document.getElementById('muat').style.display = 'none';
+  if(!session){ document.getElementById('loginBox').style.display = ''; return; }
+  const { data: p } = await sb.from('users').select('nama, role').eq('id', session.user.id).single();
+  if(!p || (p.role !== 'owner' && p.role !== 'admin')){
+    document.getElementById('loginBox').style.display = '';
+    document.getElementById('lgErr').textContent = 'Gudang khusus Owner & Admin.';
+    await sb.auth.signOut(); return;
+  }
+  profil = p;
+  const jam = new Date().getHours();
+  document.getElementById('sapa').textContent = `Selamat ${jam < 11 ? 'pagi' : jam < 15 ? 'siang' : jam < 18 ? 'sore' : 'malam'}, ${String(p.nama || '').replace(/\s*\(Admin\)\s*/i, '').replace(/^boss\s+/i, 'Boss ').replace(/^(?!Boss )/, 'Boss ')}`;
+  document.getElementById('isi').style.display = '';
+  muat();
+}
+async function masuk(){
+  const err = document.getElementById('lgErr'); err.textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('lgEmail').value.trim(), password: document.getElementById('lgPass').value });
+  if(error){ err.textContent = 'Email atau password salah.'; return; }
+  document.getElementById('loginBox').style.display = 'none';
+  mulai();
+}
+async function keluar(){ if(!(await yakin('Keluar?', 'Keluar dari aplikasi Gudang?'))) return; await sb.auth.signOut(); location.reload(); }
+function pindahTab(t){ tab = t; document.querySelectorAll('#tab button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); gambar(); }
+
+async function muat(){
+  document.getElementById('panel').innerHTML = '<div class="kosong">Memuat…</div>';
+  const [a, b, c] = await Promise.all([sb.rpc('gudang_status'), sb.rpc('gudang_patokan_daftar'), sb.rpc('gudang_kiriman_riwayat', { p_hari: 30 })]);
+  const e = a.error || b.error || c.error;
+  if(e){ document.getElementById('panel').innerHTML = `<div class="info">Gagal memuat: ${esc(e.message)}</div>`; return; }
+  st = a.data; pk = b.data; riw = c.data || [];
+  const aktif = (pk.outlet || []).filter(o => o.pakai_gudang);
+  if(!outletKirim || !aktif.some(o => o.id === outletKirim)) outletKirim = aktif.length ? aktif[0].id : null;
+  if(!outletPatokan) outletPatokan = (aktif[0] || pk.outlet[0] || {}).id || null;
+  gambar();
+}
+function barangInfo(kunci){ return (pk.patokan || []).find(p => p.kunci === kunci) || (st.gudang || []).find(g => g.kunci === kunci); }
+function bannerAktif(){
+  const aktif = (pk.outlet || []).filter(o => o.pakai_gudang);
+  return aktif.length ? '' : `<div class="info">⏸️ <b>Gudang belum dipakai outlet mana pun.</b><br>Langkah awal: hitung semua barang di rumah, isi sebagai <b>stok awal</b> di tab Stok. Setelah itu Mey menyalakan gudang untuk outlet. Selama belum dinyalakan, Beli Stok tetap masuk ke stok outlet seperti biasa.</div>`;
+}
+function gambar(){
+  if(!st) return;
+  const el = document.getElementById('panel');
+  if(tab === 'stok') el.innerHTML = gambarStok();
+  else if(tab === 'kirim') el.innerHTML = gambarKirim();
+  else if(tab === 'kiriman') el.innerHTML = gambarKiriman();
+  else el.innerHTML = gambarPatokan();
+}
+
+// ---------- STOK GUDANG ----------
+function gambarStok(){
+  const g = st.gudang || [], dihitung = g.filter(x => x.dihitung), nanti = g.filter(x => !x.dihitung);
+  const belanja = dihitung.filter(x => x.perlu_belanja);
+  const baris = x => `<div class="baris"><span><b>${esc(x.barang)}</b>${x.perlu_belanja ? '<span class="tag merah">perlu belanja</span>' : ''}<small>per ${esc(x.kemasan_nama)}</small></span>
+      <span style="display:flex;align-items:center;gap:8px;"><span class="n">${angkaID(x.stok_kemasan)}</span>${isOwner() ? `<button class="btn" onclick="bukaHitung('${x.kunci}')">Hitung</button>` : ''}</span></div>`;
+  return bannerAktif()
+    + (belanja.length ? `<div class="info">🛒 <b>Perlu belanja:</b> ${belanja.map(x => esc(x.barang)).join(', ')}</div>` : '')
+    + `<div class="h">STOK GUDANG (DALAM KEMASAN)</div><div class="kotak">${dihitung.map(baris).join('')}</div>`
+    + (nanti.length ? `<div class="h">MENYUSUL (BELUM DIHITUNG STOK)</div><div class="kotak">${nanti.map(x => `<div class="baris"><span>${esc(x.barang)}<small>menunggu PR Dana Stok</small></span><span class="tag abu">nanti</span></div>`).join('')}</div>` : '')
+    + (isOwner() ? '' : '<div class="d" style="margin-top:10px;">Hitung stok gudang hanya bisa dilakukan Owner.</div>');
+}
+function bukaHitung(kunci){
+  const x = (st.gudang || []).find(g => g.kunci === kunci); if(!x) return;
+  document.getElementById('hgJudul').textContent = '📦 ' + x.barang;
+  document.getElementById('hgSub').textContent = `Catatan aplikasi: ${angkaID(x.stok_kemasan)} ${x.kemasan_nama}. Hitung isi gudang lalu ketik jumlahnya (dalam ${x.kemasan_nama}).`;
+  document.getElementById('hgLabel').textContent = `Jumlah sekarang (${x.kemasan_nama})`;
+  document.getElementById('hgJumlah').value = ''; document.getElementById('hgAlasan').value = ''; document.getElementById('hgAwal').checked = false;
+  document.getElementById('hgErr').textContent = '';
+  document.getElementById('hgOk').onclick = () => simpanHitung(x);
+  buka('ovHitung'); setTimeout(() => document.getElementById('hgJumlah').focus(), 60);
+}
+async function simpanHitung(x){
+  const v = document.getElementById('hgJumlah').value, alasan = document.getElementById('hgAlasan').value.trim() || (document.getElementById('hgAwal').checked ? 'Stok awal gudang' : '');
+  const err = document.getElementById('hgErr');
+  if(v === '' || Number(v) < 0){ err.textContent = 'Isi jumlahnya (0 kalau habis).'; return; }
+  if(!alasan){ err.textContent = 'Isi keterangannya.'; return; }
+  const { data, error } = await sb.rpc('gudang_koreksi', { p_kunci: x.kunci, p_kemasan_baru: Number(v), p_alasan: alasan, p_awal: document.getElementById('hgAwal').checked });
+  if(error){ err.textContent = 'Gagal: ' + error.message; return; }
+  tutup('ovHitung'); toast(`${x.barang}: ${angkaID(data.lama)} → ${angkaID(data.baru)} ${x.kemasan_nama}`); muat();
+}
+
+// ---------- KIRIM KE OUTLET ----------
+function gambarKirim(){
+  const aktif = (pk.outlet || []).filter(o => o.pakai_gudang);
+  if(!aktif.length) return bannerAktif();
+  const perlu = (st.perlu_kirim || []).filter(p => p.cabang_id === outletKirim);
+  const menunggu = new Set(); (riw || []).filter(k => k.status === 'dikirim').forEach(k => (k.barang || []).forEach(b => menunggu.add(k.outlet + '|' + b.barang)));
+  const outletNama = (aktif.find(o => o.id === outletKirim) || {}).nama || '';
+  const semua = (pk.patokan || []).filter(p => p.cabang_id === outletKirim && p.dihitung);
+  const gud = kunci => (st.gudang || []).find(g => g.kunci === kunci) || {};
+  const baris = (p, centang, jml) => {
+    const g = gud(p.kunci), tunggu = menunggu.has(outletNama + '|' + p.barang);
+    return `<div class="baris"><span style="display:flex;gap:10px;align-items:center;"><input type="checkbox" class="cek" data-k="${p.kunci}" ${centang ? 'checked' : ''} ${tunggu ? 'disabled' : ''}>
+      <span><b>${esc(p.barang)}</b>${tunggu ? '<span class="tag kuning">menunggu diterima</span>' : ''}${p.gudang_cukup === false ? '<span class="tag merah">stok gudang kurang</span>' : ''}<small>sisa outlet ${tampil(p.sisa, p)} · gudang ${angkaID(g.stok_kemasan || 0)} ${esc(p.kemasan_nama)}</small></span></span>
+      <span style="display:flex;align-items:center;gap:6px;"><input class="jml" type="number" inputmode="decimal" min="0" step="any" data-j="${p.kunci}" value="${jml}"><small style="font-size:11px;color:var(--redup2);">${esc(p.kemasan_nama.split(' ')[0])}</small></span></div>`;
+  };
+  const kunciPerlu = new Set(perlu.map(p => p.kunci));
+  const lain = semua.filter(p => !kunciPerlu.has(p.kunci));
+  return `<select class="pilih" onchange="outletKirim=this.value;gambar()">${aktif.map(o => `<option value="${o.id}" ${o.id === outletKirim ? 'selected' : ''}>${esc(o.nama)}</option>`).join('')}</select>
+    <div class="h">SUDAH SAMPAI PATOKAN</div>
+    <div class="kotak">${perlu.length ? perlu.map(p => baris(Object.assign({}, semua.find(s => s.kunci === p.kunci) || {}, p, { sisa: p.sisa }), true, p.kirim_kemasan)).join('') : '<div class="kosong">Semua barang di outlet ini masih aman.</div>'}</div>
+    <details style="margin-top:10px;"><summary style="font-size:12.5px;color:var(--redup);cursor:pointer;font-weight:700;">+ Barang lain (kirim darurat / tambahan)</summary>
+      <div class="kotak">${lain.map(p => baris(p, false, p.jumlah_kirim_kemasan)).join('') || '<div class="kosong">-</div>'}</div></details>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;margin-top:12px;"><input type="checkbox" id="kmDarurat" class="cek"> Kirim darurat</label>
+    <button class="btn isi besar" onclick="kirimSekarang()">🚚 Catat Kiriman</button>
+    <div class="d" style="margin-top:6px;">Stok gudang langsung berkurang. Stok outlet bertambah setelah karyawan menekan Terima di kasir.</div>`;
+}
+async function kirimSekarang(){
+  const item = [];
+  document.querySelectorAll('#panel input.cek[data-k]').forEach(c => {
+    if(!c.checked || c.disabled) return;
+    const v = Number(document.querySelector(`#panel input[data-j="${c.dataset.k}"]`).value);
+    if(v > 0) item.push({ kunci: c.dataset.k, kemasan: v });
+  });
+  if(!item.length){ toast('Centang barang yang mau dikirim dulu.'); return; }
+  const outlet = ((pk.outlet || []).find(o => o.id === outletKirim) || {}).nama;
+  const teks = item.map(i => { const p = barangInfo(i.kunci); return `• ${p.barang}: ${angkaID(i.kemasan)} ${p.kemasan_nama}`; }).join('\n');
+  if(!(await yakin('🚚 Kirim ke ' + outlet + '?', teks + '\n\nPastikan barangnya sudah disiapkan dari gudang.'))) return;
+  const { error } = await sb.rpc('gudang_kirim', { p_cabang: outletKirim, p_item: item, p_catatan: null, p_darurat: document.getElementById('kmDarurat').checked });
+  if(error){ toast('Gagal: ' + error.message); return; }
+  toast('✅ Kiriman tercatat, menunggu diterima karyawan'); muat();
+}
+
+// ---------- RIWAYAT KIRIMAN ----------
+function gambarKiriman(){
+  if(!(riw || []).length) return bannerAktif() + '<div class="kotak"><div class="kosong">Belum ada kiriman 30 hari terakhir.</div></div>';
+  const lbl = { dikirim:'<span class="tag kuning">menunggu diterima</span>', diterima:'<span class="tag hijau">diterima</span>', batal:'<span class="tag abu">batal</span>' };
+  return '<div class="h">KIRIMAN 30 HARI TERAKHIR</div>' + riw.map(k => `<div class="kotak" style="padding:10px 14px;">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><b style="font-size:13.5px;">${esc(k.outlet)}${k.darurat ? ' · darurat' : ''}</b>${lbl[k.status] || ''}${k.ada_kurang ? '<span class="tag merah">ada kurang</span>' : ''}</div>
+      <div class="d">Dikirim ${esc(k.dibuat)}${k.pengirim ? ' oleh ' + esc(k.pengirim) : ''}${k.diterima ? ' · diterima ' + esc(k.diterima) + (k.penerima ? ' oleh ' + esc(k.penerima) : '') : ''}</div>
+      ${(k.barang || []).map(b => `<div class="baris" style="padding:6px 0;"><span>${esc(b.barang)}</span><span class="n">${angkaID(b.kirim)} ${esc(String(b.kemasan_nama).split(' ')[0])}${b.terima != null && Number(b.terima) < Number(b.kirim) ? ` <span class="merahT">→ diterima ${angkaID(b.terima)}</span>` : ''}</span></div>`).join('')}
+      ${k.catatan ? `<div class="d">${esc(k.catatan)}</div>` : ''}
+      ${k.status === 'dikirim' ? `<button class="btn" style="margin:6px 0 4px;" onclick="batalKirim('${k.kiriman_id}')">Batalkan kiriman</button>` : ''}
+    </div>`).join('');
+}
+async function batalKirim(id){
+  if(!(await yakin('Batalkan kiriman?', 'Barangnya dianggap kembali ke gudang. Pakai ini kalau barang belum jadi dibawa ke outlet.', true))) return;
+  const alasan = document.getElementById('ykAlasan').value.trim();
+  if(!alasan){ toast('Alasan wajib diisi.'); return; }
+  const { error } = await sb.rpc('gudang_batal_kirim', { p_kiriman: id, p_alasan: alasan });
+  if(error){ toast('Gagal: ' + error.message); return; }
+  toast('Kiriman dibatalkan, stok gudang kembali'); muat();
+}
+
+// ---------- PATOKAN ----------
+function gambarPatokan(){
+  const outlet = pk.outlet || [];
+  const daftar = (pk.patokan || []).filter(p => p.cabang_id === outletPatokan && p.dihitung);
+  return `<select class="pilih" onchange="outletPatokan=this.value;gambar()">${outlet.map(o => `<option value="${o.id}" ${o.id === outletPatokan ? 'selected' : ''}>${esc(o.nama)}${o.pakai_gudang ? '' : ' (gudang belum dipakai)'}</option>`).join('')}</select>
+    <div class="info" style="margin-top:10px;">Kalau sisa di outlet sama atau di bawah patokan, admin mengabari untuk kirim. Patokan bertanda <b>otomatis</b> dihitung ulang sistem tiap tanggal 1 & 15 dari penjualan.</div>
+    <div class="kotak">${daftar.map(p => `<div class="baris"><span><b>${esc(p.barang)}</b>${p.otomatis ? '<span class="tag hijau">otomatis</span>' : ''}<small>sisa sekarang ${tampil(p.sisa, p)}</small></span>
+      <span style="display:flex;align-items:center;gap:8px;"><span class="n" style="font-size:12.5px;">sisa ≤ ${tampil(p.kirim_jika_sisa, p)}<br><span style="font-weight:600;color:var(--redup);">kirim ${angkaID(p.jumlah_kirim_kemasan)} ${esc(p.kemasan_nama.split(' ')[0])}</span></span>
+      ${isOwner() ? `<button class="btn" onclick="bukaPatokan('${p.kunci}')">Ubah</button>` : ''}</span></div>`).join('') || '<div class="kosong">Belum ada patokan.</div>'}</div>`;
+}
+function bukaPatokan(kunci){
+  const p = (pk.patokan || []).find(x => x.cabang_id === outletPatokan && x.kunci === kunci); if(!p) return;
+  document.getElementById('ptJudul').textContent = '🎯 ' + p.barang;
+  document.getElementById('ptSub').textContent = ((pk.outlet || []).find(o => o.id === outletPatokan) || {}).nama || '';
+  document.getElementById('ptSisaLbl').textContent = `Kirim kalau sisa di outlet (${satuanInput(p)})`;
+  document.getElementById('ptKirimLbl').textContent = `Jumlah kirim (${p.kemasan_nama})`;
+  document.getElementById('ptSisa').value = dariDasar(p.kirim_jika_sisa, p);
+  document.getElementById('ptKirim').value = Number(p.jumlah_kirim_kemasan);
+  document.getElementById('ptOto').checked = !!p.otomatis;
+  document.getElementById('ptSisaInfo').textContent = p.otomatis ? 'Kalau diubah manual, centang otomatis dilepas supaya angka Boss tidak ditimpa sistem.' : '';
+  document.getElementById('ptErr').textContent = '';
+  document.getElementById('ptOk').onclick = () => simpanPatokan(p);
+  buka('ovPatokan');
+}
+async function simpanPatokan(p){
+  const sisa = document.getElementById('ptSisa').value, kirim = document.getElementById('ptKirim').value, err = document.getElementById('ptErr');
+  if(sisa === '' || Number(sisa) < 0 || !(Number(kirim) > 0)){ err.textContent = 'Isi angkanya dengan benar.'; return; }
+  let oto = document.getElementById('ptOto').checked;
+  if(oto && Number(sisa) !== dariDasar(p.kirim_jika_sisa, p)) oto = false;
+  const { error } = await sb.rpc('gudang_patokan_atur', { p_cabang: outletPatokan, p_kunci: p.kunci, p_kirim_jika_sisa: keDasar(sisa, p), p_jumlah_kirim_kemasan: Number(kirim), p_otomatis: oto });
+  if(error){ err.textContent = 'Gagal: ' + error.message; return; }
+  tutup('ovPatokan'); toast('Patokan ' + p.barang + ' disimpan'); muat();
+}
+
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && profil) muat(); });
+mulai();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
