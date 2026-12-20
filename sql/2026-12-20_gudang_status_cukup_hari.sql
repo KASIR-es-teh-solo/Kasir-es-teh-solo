@@ -1,0 +1,3 @@
+-- 2026-12-20: gudang_status: perlu_belanja selalu false (belanja gudang diatur Boss Leo sendiri),
+-- ditambah cukup_hari = stok gudang / rata-rata pemakaian harian 30 hari (outlet pakai gudang; kalau belum ada, semua outlet aktif).
+-- Definisi lengkap ada di migrasi database "gudang_status_cukup_hari".

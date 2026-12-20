@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="app-version" content="gudang-2026-12-19.1">
+<meta name="app-version" content="gudang-2026-12-20.1">
 <meta name="theme-color" content="#0b1a12">
 <title>Gudang</title>
 <link rel="icon" href="ikon-192.png?v=1">
@@ -199,11 +199,11 @@ function gambar(){
 // ---------- STOK GUDANG ----------
 function gambarStok(){
   const g = st.gudang || [], dihitung = g.filter(x => x.dihitung), nanti = g.filter(x => !x.dihitung);
-  const belanja = dihitung.filter(x => x.perlu_belanja);
-  const baris = x => `<div class="baris"><span><b>${esc(x.barang)}</b>${x.perlu_belanja ? '<span class="tag merah">perlu belanja</span>' : ''}<small>per ${esc(x.kemasan_nama)}</small></span>
+  // 2026-12-20: belanja gudang diatur Boss Leo sendiri; aplikasi hanya menampilkan perkiraan cukup berapa hari
+  const hari = x => x.cukup_hari == null ? '' : (x.stok > 0 ? `<span class="tag ${x.cukup_hari <= 3 ? 'merah' : 'abu'}">cukup ±${x.cukup_hari} hari</span>` : '');
+  const baris = x => `<div class="baris"><span><b>${esc(x.barang)}</b>${hari(x)}<small>per ${esc(x.kemasan_nama)}</small></span>
       <span style="display:flex;align-items:center;gap:8px;"><span class="n">${angkaID(x.stok_kemasan)}</span>${isOwner() ? `<button class="btn" onclick="bukaHitung('${x.kunci}')">Hitung</button>` : ''}</span></div>`;
   return bannerAktif()
-    + (belanja.length ? `<div class="info">🛒 <b>Perlu belanja:</b> ${belanja.map(x => esc(x.barang)).join(', ')}</div>` : '')
     + `<div class="h">STOK GUDANG (DALAM KEMASAN)</div><div class="kotak">${dihitung.map(baris).join('')}</div>`
     + (nanti.length ? `<div class="h">MENYUSUL (BELUM DIHITUNG STOK)</div><div class="kotak">${nanti.map(x => `<div class="baris"><span>${esc(x.barang)}<small>menunggu PR Dana Stok</small></span><span class="tag abu">nanti</span></div>`).join('')}</div>` : '')
     + (isOwner() ? '' : '<div class="d" style="margin-top:10px;">Hitung stok gudang hanya bisa dilakukan Owner.</div>');
